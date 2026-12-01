@@ -53,12 +53,19 @@ X1–X3 führen zu Transistoren (u. a. LED-Versorgung GPIO5).
 
 ### Öffnen
 
+![Clip Removal](https://github.com/DarthDestroyer/govee-h601e-2-esphome/blob/main/images/remove_clips.jpg)
+
 1. Federbügel entfernen: kleines Metallteil mittig innen in den Federhalter stecken und nach unten drücken, bis sich der Bügel lösen lässt.
 2. Gehäuse öffnen (4 Schrauben).
 3. Kleber an den 2 Steckverbindern entfernen (Ring-Flachbandkabel, Antenne).
 4. Platine ausbauen.
 
 ### Verkabelung (USB-TTL-Adapter, **3,3 V!**)
+
+![Closeup](https://github.com/DarthDestroyer/govee-h601e-2-esphome/blob/main/images/close_up1.jpg)
+![Closeup](https://github.com/DarthDestroyer/govee-h601e-2-esphome/blob/main/images/close_up2.jpg)
+![Closeup](https://github.com/DarthDestroyer/govee-h601e-2-esphome/blob/main/images/close_up3.jpg)
+![Closeup](https://github.com/DarthDestroyer/govee-h601e-2-esphome/blob/main/images/close_up4.jpg)
 
 | Platine | Adapter |
 |---|---|
