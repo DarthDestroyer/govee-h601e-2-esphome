@@ -1,0 +1,84 @@
+substitutions:
+  device_name: govee-h601e
+  friendly_name: Govee H601E
+
+esphome:
+  name: "${device_name}"
+  friendly_name: "${friendly_name}"
+  name_add_mac_suffix: true
+
+esp32:
+  board: esp32-c3-devkitm-1
+  variant: esp32c3
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: components/govee
+    components: [h601e]
+
+logger:
+  hardware_uart: UART0   # Log über TX/RX-Pads, USB-Pins GPIO18/19 bleiben frei
+
+api:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+# Werksreset durch schnelles Aus-/Einschalten:
+# 5x Strom aus/an, jeweils innerhalb von 10 s nach dem Einschalten
+factory_reset:
+  resets_required: 5
+  max_delay: 10s
+  on_increment:
+    # Rückmeldung: Ring blinkt orange, ab dem 3. Mal rot
+    - light.turn_on:
+        id: ring_light
+        brightness: 60%
+        red: 100%
+        green: !lambda 'return x >= 3 ? 0.0f : 0.4f;'
+        blue: 0%
+        transition_length: 0s
+    - delay: 400ms
+    - light.turn_off:
+        id: ring_light
+        transition_length: 0s
+
+h601e:
+  # Standardwerte, nur zur Dokumentation aufgeführt
+  main_pin: GPIO1
+  ring_pin: GPIO10
+  power_pin: GPIO5
+  # diagnostic:
+  #   name: "Diagnose"
+
+light:
+  - platform: h601e
+    type: main
+    id: main_light
+    name: "Hauptlicht"
+    cold_white_color_temperature: 6500 K
+    warm_white_color_temperature: 2700 K
+    default_transition_length: 300ms
+    restore_mode: RESTORE_DEFAULT_OFF
+
+  - platform: h601e
+    type: ring
+    id: ring_light
+    name: "Außenring"
+    default_transition_length: 300ms
+    restore_mode: RESTORE_DEFAULT_OFF
+    effects:
+      - addressable_rainbow:
+      - addressable_color_wipe:
+      - addressable_scan:
+      - addressable_twinkle:
+      - addressable_random_twinkle:
+      - addressable_fireworks:
+      - addressable_flicker:
