@@ -1,4 +1,4 @@
-# Govee H601E → ESPHome
+# Govee H601E -> ESPHome
 
 ESPHome-Firmware für die **Govee H601E (Recessed Downlight 2)** mit Funkmodul
 `H1008_ESP8685H4_V1.1` (ESP8685 = ESP32-C3, 4 MB Flash).
@@ -7,8 +7,6 @@ ESPHome-Firmware für die **Govee H601E (Recessed Downlight 2)** mit Funkmodul
 - Außenring: 26 adressierbare RGB-LEDs inkl. ESPHome-Effekte
 - Komplett lokal, keine Cloud, kein Matter
 - Werksreset durch 5× schnelles Aus-/Einschalten
-
-Wie die Ansteuerung aus der Original-Firmware ermittelt wurde: [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md)
 
 ---
 
