@@ -13,6 +13,22 @@
 
 namespace esphome::govee_h601e {
 
+class GoveeH601E;
+
+/// Merkt sich den zuletzt gewählten Effekt und startet ihn wieder, wenn das Licht aus dem
+/// ausgeschalteten Zustand ohne Effekt-Angabe eingeschaltet wird (auch mit Helligkeit/Farbe).
+class EffectKeeper : public light::LightRemoteValuesListener {
+ public:
+  EffectKeeper(GoveeH601E *hub, light::LightState *state) : hub_(hub), state_(state) {}
+  void on_light_remote_values_update() override;
+
+ protected:
+  GoveeH601E *hub_;
+  light::LightState *state_;
+  uint32_t remembered_{0};
+  bool was_on_{false};
+};
+
 /// Treiber-Hub: ein SPI-Bus im Dual-Modus für Hauptlicht und Ring, exakt wie die Govee-Firmware 1.00.29.
 class GoveeH601E : public Component {
  public:
@@ -40,6 +56,13 @@ class GoveeH601E : public Component {
   /// Ring: Puffer mit RING_LEDS x {R, G, B}, wird im nächsten Frame übernommen
   uint8_t (*ring_buffer())[3] { return this->ring_; }
   void mark_dirty() { this->dirty_ = true; }
+  /// Effekt-Gedächtnis für ein Licht aktivieren (Option keep_effect)
+  void keep_effect(light::LightState *state);
+  /// Funktion im nächsten Loop ausführen (für EffectKeeper)
+  void run_later(std::function<void()> &&f) { this->defer(std::move(f)); }
+  /// Ring `count` mal in einer Farbe blinken lassen, ohne den Lichtzustand zu verändern (z. B. Reset-Rückmeldung).
+  /// Die Zeit startet erst mit dem ersten gesendeten Frame, damit das Blinken auch direkt nach dem Booten sichtbar ist.
+  void flash_ring(uint8_t r, uint8_t g, uint8_t b, uint8_t count = 1, uint16_t on_ms = 300, uint16_t off_ms = 300);
 
  protected:
   void show_();
@@ -54,6 +77,14 @@ class GoveeH601E : public Component {
   uint16_t main_[5]{};
   uint8_t ring_[RING_LEDS][3]{};
   bool dirty_{true};
+  uint8_t flash_color_[3]{};
+  uint8_t flash_count_{0};
+  uint16_t flash_on_ms_{0};
+  uint16_t flash_off_ms_{0};
+  uint32_t flash_start_{0};
+  bool flash_active_{false};
+  bool flash_started_{false};
+  bool flash_lit_{false};
   bool power_on_{false};
   uint8_t zero_frames_{0};
 

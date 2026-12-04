@@ -37,20 +37,18 @@ factory_reset:
   resets_required: 5
   max_delay: 10s
   on_increment:
-    # Rückmeldung: Ring blinkt orange, ab dem 3. Mal rot
-    - light.turn_on:
-        id: ring_light
-        brightness: 60%
-        red: 100%
-        green: !lambda 'return x >= 3 ? 0.0f : 0.4f;'
-        blue: 0%
-        transition_length: 0s
-    - delay: 400ms
-    - light.turn_off:
-        id: ring_light
-        transition_length: 0s
+    # Zählt nur echte Stromunterbrechungen (Power-On-Reset), nicht Ein/Aus über Home Assistant.
+    # Rückmeldung ab dem 2. Mal: Ring blinkt x-mal, Farbe zeigt den Fortschritt:
+    #   gelb -> orange -> rot (= beim nächsten Einschalten wird zurückgesetzt)
+    - lambda: |-
+        if (x < 2) return;
+        uint8_t g = 110;                 // gelb
+        if (x + 1 >= target) g = 0;      // rot: nächster Neustart setzt zurück
+        else if (x >= 3) g = 45;         // orange
+        id(h601e_hub).flash_ring(160, g, 0, x);
 
 h601e:
+  id: h601e_hub
   # Standardwerte, nur zur Dokumentation aufgeführt
   main_pin: GPIO1
   ring_pin: GPIO10
@@ -67,6 +65,12 @@ light:
     warm_white_color_temperature: 2700 K
     default_transition_length: 300ms
     restore_mode: RESTORE_DEFAULT_OFF
+    resume_effect: true   # beim Einschalten den zuletzt aktiven Effekt fortsetzen
+    effects:
+      !include
+        file: common/effects_rgbcw.yaml
+        vars:
+          light_id: main_light
 
   - platform: h601e
     type: ring
@@ -74,6 +78,7 @@ light:
     name: "Außenring"
     default_transition_length: 300ms
     restore_mode: RESTORE_DEFAULT_OFF
+    resume_effect: true
     effects:
       - addressable_rainbow:
       - addressable_color_wipe:

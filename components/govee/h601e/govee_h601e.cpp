@@ -90,8 +90,30 @@ void GoveeH601E::set_main(uint16_t r, uint16_t g, uint16_t b, uint16_t w1, uint1
   }
 }
 
+void GoveeH601E::flash_ring(uint8_t r, uint8_t g, uint8_t b, uint8_t count, uint16_t on_ms, uint16_t off_ms) {
+  this->flash_color_[0] = r;
+  this->flash_color_[1] = g;
+  this->flash_color_[2] = b;
+  this->flash_count_ = count == 0 ? 1 : count;
+  this->flash_on_ms_ = on_ms;
+  this->flash_off_ms_ = off_ms;
+  this->flash_active_ = true;
+  this->flash_started_ = false;
+  this->dirty_ = true;
+}
+
 void GoveeH601E::loop() {
   const uint32_t now = millis();
+  if (this->flash_active_ && this->flash_started_) {
+    const uint32_t period = this->flash_on_ms_ + this->flash_off_ms_;
+    const uint32_t elapsed = now - this->flash_start_;
+    if (elapsed >= period * this->flash_count_) {
+      this->flash_active_ = false;
+      this->dirty_ = true;
+    } else if ((elapsed % period < this->flash_on_ms_) != this->flash_lit_) {
+      this->dirty_ = true;  // Phasenwechsel an/aus
+    }
+  }
   if (this->dirty_ || now - this->last_show_ >= REFRESH_MS)
     this->show_();
   if (this->diag_ != nullptr && now - this->last_diag_ >= DIAG_INTERVAL_MS) {
@@ -106,6 +128,7 @@ void GoveeH601E::update_power_() {
     any |= v != 0;
   for (auto &p : this->ring_)
     any |= (p[0] | p[1] | p[2]) != 0;
+  any |= this->flash_active_;
 
   if (any) {
     this->zero_frames_ = 0;
@@ -125,6 +148,13 @@ void GoveeH601E::show_() {
   if (this->spi_ == nullptr)
     return;
   this->dirty_ = false;
+  if (this->flash_active_) {
+    if (!this->flash_started_) {
+      this->flash_started_ = true;
+      this->flash_start_ = millis();
+    }
+    this->flash_lit_ = (millis() - this->flash_start_) % (this->flash_on_ms_ + this->flash_off_ms_) < this->flash_on_ms_;
+  }
   this->update_power_();
 
   // Chip 0 = R,G,B,W1,W1 / Chip 1 = R,G,B,W2,W2
@@ -134,7 +164,11 @@ void GoveeH601E::show_() {
   };
   uint8_t ring[RING_LEDS][3];
   for (int i = 0; i < RING_LEDS; i++) {
-    uint16_t r = this->ring_[i][0], g = this->ring_[i][1], b = this->ring_[i][2];
+    static const uint8_t BLACK[3] = {0, 0, 0};
+    const uint8_t *src = this->ring_[i];
+    if (this->flash_active_)
+      src = this->flash_lit_ ? this->flash_color_ : BLACK;
+    uint16_t r = src[0], g = src[1], b = src[2];
     const uint16_t sum = r + g + b;
     if (sum > RING_SUM_LIMIT) {
       r = r * RING_SUM_LIMIT / sum;
@@ -178,6 +212,37 @@ void GoveeH601E::dump_config() {
                 this->current_[2], this->current_[3], this->current_[4]);
   if (this->is_failed())
     ESP_LOGE(TAG, "  Setup fehlgeschlagen: %s", esp_err_to_name(this->last_err_));
+}
+
+void GoveeH601E::keep_effect(light::LightState *state) {
+  state->add_remote_values_listener(new EffectKeeper(this, state));  // NOLINT – lebt so lange wie das Gerät
+}
+
+// ---------------------------------------------------------------------------
+// Effekt-Gedächtnis
+// ---------------------------------------------------------------------------
+
+void EffectKeeper::on_light_remote_values_update() {
+  const bool on = this->state_->remote_values.is_on();
+  const uint32_t effect = this->state_->get_current_effect_index();
+
+  if (on && !this->was_on_) {
+    // gerade eingeschaltet
+    if (effect == 0 && this->remembered_ != 0) {
+      const uint32_t idx = this->remembered_;
+      light::LightState *state = this->state_;
+      this->hub_->run_later([state, idx]() {
+        if (state->remote_values.is_on() && state->get_current_effect_index() == 0)
+          state->make_call().set_effect(idx).perform();
+      });
+    } else {
+      this->remembered_ = effect;
+    }
+  } else if (on) {
+    // läuft bereits: bewusste Effekt-Wahl (auch "None") übernehmen
+    this->remembered_ = effect;
+  }
+  this->was_on_ = on;
 }
 
 // ---------------------------------------------------------------------------
